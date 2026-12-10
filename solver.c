@@ -47,15 +47,16 @@ void solve(void)
     //     s ++;
     // }
 
-    for (int i = 0; i < E; i ++) cache_load(1 << (b + s - 1) | i << 17);
-    while (s > 1)
+    for (int k = 1; k <= 9; k ++)
     {
-        for (int i = 0; i < E; i ++) cache_load(1 << (b + s - 2) | i << 17);
-        bool flag = 1;
-        for (int i = 0; i < E && flag; i ++)
-            flag = cache_load(1 << (b + s - 1) | i << 17);
-        if (flag) break;
-        s --;
+        cache_flush();
+        for (int i = 0; i < E; i ++)
+            cache_load(i << (b + 16));
+        cache_load(1 << (b + k));
+        bool flag = 0;
+        for (int i = 0; i < E && !flag; i ++)
+            flag = !cache_load(i << (b + 16));
+        if (flag) { s = k; break; }
     }
 
     if (E > 1)
