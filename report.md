@@ -23,7 +23,7 @@ static struct {
 } mat __attribute__((aligned(4096)));
 ```
 
-A 与 B 的相同位置对应的组索引是相同的，注意读写时可能产生的冲突
+A 与 B（以及 mul 出现的 C）的相同位置对应的组索引是相同的，注意读写时可能产生的冲突。
 
 但是传入的矩阵 `A[N][M]` 的元素占用的空间为 `a ~ a + N*M`，即，对于 `N=M=32`，`a[0:8][:]` 会被 `A[N][M]` 的元素占满。
 
@@ -87,8 +87,75 @@ for (int j = 0; j < 64; j += 4)
 
 ### Part C 矩阵乘法
 
+直接使用文档所述做法有 10864 次 miss，目标为 3999 次。
 
+```c
+const int Bsize = 8;
+int sum = 0;
+for (int i = 0; i < N; i ++)
+    for (int j = 0; j < N; j ++)
+        C[i][j] = 0;
+
+for (int k = 0; k < M; k += Bsize)
+    for (int j = 0; j < N; j += Bsize)
+        for (int i = 0; i < N; i ++)
+            for (int y = 0; y < Bsize && j + y < N; y ++)
+            {
+                sum = 0;
+                for (int z = 0; z < Bsize && k + z < M; z ++)
+                    sum += A[i][k + z] * B[k + z][j + y];
+                C[i][j + y] += sum;
+            }
+```
+
+但发现枚举 y 那一层，访问完 `B[*][j + y]` 过后再访问 `C[*][j + y]`，极易产生额外的 miss，因此考虑用掉 8 个局部变量，将一块缓存的结果存下，事实上经过这个操作，miss 数锐减为 3810。
+
+```c
+int s[8];
+for (int i = 0; i < N; i ++)
+    for (int j = 0; j < N; j ++)
+        C[i][j] = 0;
+
+for (int k = 0; k < M; k += 8)
+    for (int j = 0; j < N; j += 8)
+        for (int i = 0; i < N; i ++)
+        {
+            for (int y = 0; y < 8 && j + y < N; y ++)
+                s[y] = 0;
+            for (int y = 0; y < 8 && j + y < N; y ++)
+                for (int z = 0; z < 8 && k + z < M; z ++)
+                    s[y] += A[i][k + z] * B[k + z][j + y];
+            for (int y = 0; y < 8 && j + y < N; y ++)
+                C[i][j + y] += s[y];
+        }
+```
+
+还有 8 个局部变量的额度，可以将 A[i][k+z] 存一下，减少同时访问 A 与 B 时造成的 miss，事实上经过这个操作，miss 数锐减为 1906。
+
+```c
+int a[8], s[8];
+for (int i = 0; i < N; i ++)
+    for (int j = 0; j < N; j ++)
+        C[i][j] = 0;
+
+for (int k = 0; k < M; k += 8)
+    for (int j = 0; j < N; j += 8)
+        for (int i = 0; i < N; i ++)
+        {
+            for (int y = 0; y < 8 && j + y < N; y ++)
+                s[y] = 0;
+            for (int z = 0; z < 8 && k + z < M; z ++)
+                a[z] = A[i][k + z];
+            for (int z = 0; z < 8 && k + z < M; z ++)
+                for (int y = 0; y < 8 && j + y < N; y ++)
+                    s[y] += a[z] * B[k + z][j + y];
+            for (int y = 0; y < 8 && j + y < N; y ++)
+                C[i][j + y] += s[y];
+        }
+```
 
 ### Bonus 缓存逆向
+
+
 
 ### 工具使用情况

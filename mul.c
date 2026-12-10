@@ -22,6 +22,86 @@ int is_mul(int M, int N, int A[N][M], int B[M][N], int C[N][N]);
 char mul_submit_desc[] = "Multiply submission";
 void mul_submit(int M, int N, int A[N][M], int B[M][N], int C[N][N])
 {
+    int a[8], s[8];
+
+    for (int i = 0; i < N; i ++)
+        for (int j = 0; j < N; j ++)
+            C[i][j] = 0;
+    
+    for (int k = 0; k < M; k += 8)
+        for (int j = 0; j < N; j += 8)
+            for (int i = 0; i < N; i ++)
+            {
+                for (int y = 0; y < 8 && j + y < N; y ++)
+                    s[y] = 0;
+                for (int z = 0; z < 8 && k + z < M; z ++)
+                    a[z] = A[i][k + z];
+                for (int z = 0; z < 8 && k + z < M; z ++)
+                    for (int y = 0; y < 8 && j + y < N; y ++)
+                        s[y] += a[z] * B[k + z][j + y];
+                for (int y = 0; y < 8 && j + y < N; y ++)
+                    C[i][j + y] += s[y];
+            }
+                
+}
+
+char mul_blocking_store8_desc[] = "Blocking Store 8";
+void mul_blocking_store8(int M, int N, int A[N][M], int B[M][N], int C[N][N])
+{
+    int s[8];
+
+    for (int i = 0; i < N; i ++)
+        for (int j = 0; j < N; j ++)
+            C[i][j] = 0;
+    
+    for (int k = 0; k < M; k += 8)
+        for (int j = 0; j < N; j += 8)
+            for (int i = 0; i < N; i ++)
+            {
+                for (int y = 0; y < 8 && j + y < N; y ++)
+                    s[y] = 0;
+                for (int y = 0; y < 8 && j + y < N; y ++)
+                    for (int z = 0; z < 8 && k + z < M; z ++)
+                        s[y] += A[i][k + z] * B[k + z][j + y];
+                for (int y = 0; y < 8 && j + y < N; y ++)
+                    C[i][j + y] += s[y];
+            }
+                
+}
+
+char mul_blocking_baseline_desc[] = "Blocking Baseline";
+void mul_blocking_baseline(int M, int N, int A[N][M], int B[M][N], int C[N][N])
+{
+    const int Bsize = 8;
+    int sum = 0;
+
+    for (int i = 0; i < N; i ++)
+        for (int j = 0; j < N; j ++)
+            C[i][j] = 0;
+    
+    for (int k = 0; k < M; k += Bsize)
+        for (int j = 0; j < N; j += Bsize)
+            for (int i = 0; i < N; i ++)
+                for (int y = 0; y < Bsize && j + y < N; y ++)
+                {
+                    sum = 0;
+                    for (int z = 0; z < Bsize && k + z < M; z ++)
+                        sum += A[i][k + z] * B[k + z][j + y];
+                    C[i][j + y] += sum;
+                }
+}
+
+
+char mul_ikj_baseline_desc[] = "ikj Baseline";
+void mul_ikj_baseline(int M, int N, int A[N][M], int B[M][N], int C[N][N])
+{
+    for (int i = 0; i < N; i ++)
+        for (int j = 0; j < N; j ++)
+            C[i][j] = 0;
+    for (int i = 0; i < N; i ++)
+        for (int k = 0; k < M; k ++)
+            for (int j = 0; j < N; j ++)
+                C[i][j] += A[i][k] * B[k][j];
 }
 
 /*
@@ -30,12 +110,12 @@ void mul_submit(int M, int N, int A[N][M], int B[M][N], int C[N][N])
 char mul_desc[] = "Simple i-j-k multiply";
 void mul(int M, int N, int A[N][M], int B[M][N], int C[N][N])
 {
-    int i, j, k, tmp;
+    int tmp;
 
-    for (i = 0; i < N; i++) {
-        for (j = 0; j < N; j++) {
+    for (int i = 0; i < N; i ++) {
+        for (int j = 0; j < N; j ++) {
             tmp = 0;
-            for (k = 0; k < M; k++)
+            for (int k = 0; k < M; k ++)
                 tmp += A[i][k] * B[k][j];
             C[i][j] = tmp;
         }
@@ -52,6 +132,12 @@ void registerFunctions()
 {
     /* Register your solution function */
     registerMulFunction(mul_submit, mul_submit_desc);
+
+    registerMulFunction(mul_blocking_store8, mul_blocking_store8_desc);
+
+    registerMulFunction(mul_blocking_baseline, mul_blocking_baseline_desc);
+
+    registerMulFunction(mul_ikj_baseline, mul_ikj_baseline_desc);
 
     /* Register any additional multiply functions */
     registerMulFunction(mul, mul_desc);
